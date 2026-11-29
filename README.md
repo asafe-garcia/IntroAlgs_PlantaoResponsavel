@@ -78,7 +78,7 @@ Novidades desta entrega:
 Precisa de Python 3 instalado (marque "Add python.exe to PATH" na instalação).
 
 ```bash
-git clone LINK_DO_REPOSITORIO
+git clone https://github.com/asafe-garcia/IntroAlgs_PlantaoResponsavel
 cd IntroAlgs_PlantaoResponsavel
 pip install -r requirements.txt
 python main.py
