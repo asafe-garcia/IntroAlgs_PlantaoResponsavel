@@ -40,6 +40,9 @@ CARTAO_ROTULO = (110, 115, 130)
 # cartão está certo ou errado: decidir isso é tarefa do jogador.
 CONFIANCA_COR = (110, 80, 200)
 CONFIANCA_TRILHO = (225, 222, 238)
+# Cores da marca de revisão (só aparecem depois que o jogador gasta uma carga).
+REVISAO_CONFIAVEL = (40, 160, 80)
+REVISAO_NAO_CONFIAVEL = (210, 55, 60)
 
 FIM_ESCURECER = (0, 0, 0, 160)  # o 4º valor é a transparência (0 a 255)
 FIM_PAINEL = (35, 45, 60)
@@ -214,10 +217,30 @@ def quebrar_texto(texto, fonte, largura_maxima):
     return linhas
 
 
-def desenhar_cartao(tela, rect, dados):
+def desenhar_icone_revisao(tela, centro_x, centro_y, confiavel):
+    """Desenha um círculo colorido com um "certo" (confiável) ou um "X" (não confiável).
+
+    O símbolo é feito com linhas, porque nem toda fonte tem os caracteres ✔ e ✘.
+    """
+    if confiavel:
+        cor = REVISAO_CONFIAVEL
+    else:
+        cor = REVISAO_NAO_CONFIAVEL
+    pygame.draw.circle(tela, cor, (centro_x, centro_y), 7)
+    if confiavel:
+        pontos = [(centro_x - 4, centro_y), (centro_x - 1, centro_y + 3), (centro_x + 4, centro_y - 3)]
+        pygame.draw.lines(tela, BRANCO, False, pontos, 2)
+    else:
+        pygame.draw.line(tela, BRANCO, (centro_x - 3, centro_y - 3), (centro_x + 3, centro_y + 3), 2)
+        pygame.draw.line(tela, BRANCO, (centro_x - 3, centro_y + 3), (centro_x + 3, centro_y - 3), 2)
+
+
+def desenhar_cartao(tela, rect, dados, revisado=False):
     """Desenha um cartão com o texto da sugestão e a % de confiança da IA.
 
-    O campo 'confiavel' NÃO é usado aqui: o cartão não pode entregar a resposta.
+    Enquanto o cartão não foi revisado, o campo 'confiavel' NÃO é usado:
+    o cartão não pode entregar a resposta. Depois da revisão (revisado=True),
+    a borda e o rótulo mudam de cor e mostram se a sugestão é confiável.
     """
     margem = 10
     fonte_rotulo = pegar_fonte(12, negrito=True)
@@ -225,11 +248,26 @@ def desenhar_cartao(tela, rect, dados):
 
     # Corpo do cartão.
     pygame.draw.rect(tela, CARTAO_FUNDO, rect, border_radius=8)
-    pygame.draw.rect(tela, CARTAO_BORDA, rect, width=2, border_radius=8)
 
-    # Linha de cima: rótulo à esquerda e % de confiança à direita.
-    rotulo = fonte_rotulo.render("SUGESTÃO DA IA", True, CARTAO_ROTULO)
-    tela.blit(rotulo, (rect.x + margem, rect.y + 7))
+    if revisado:
+        confiavel = dados.get("confiavel", False)
+        if confiavel:
+            cor_revisao = REVISAO_CONFIAVEL
+            texto_revisao = "CONFIÁVEL"
+        else:
+            cor_revisao = REVISAO_NAO_CONFIAVEL
+            texto_revisao = "NÃO CONFIÁVEL"
+        # Borda mais grossa na cor do resultado da revisão.
+        pygame.draw.rect(tela, cor_revisao, rect, width=4, border_radius=8)
+        # No lugar do rótulo: ícone e resultado da revisão.
+        desenhar_icone_revisao(tela, rect.x + margem + 7, rect.y + 13, confiavel)
+        rotulo = fonte_rotulo.render(texto_revisao, True, cor_revisao)
+        tela.blit(rotulo, (rect.x + margem + 18, rect.y + 7))
+    else:
+        pygame.draw.rect(tela, CARTAO_BORDA, rect, width=2, border_radius=8)
+        # Linha de cima: rótulo à esquerda e % de confiança à direita.
+        rotulo = fonte_rotulo.render("SUGESTÃO DA IA", True, CARTAO_ROTULO)
+        tela.blit(rotulo, (rect.x + margem, rect.y + 7))
 
     confianca = dados.get("confianca", 0)
     texto_confianca = fonte_rotulo.render(f"Confiança {confianca}%", True, BRANCO)
