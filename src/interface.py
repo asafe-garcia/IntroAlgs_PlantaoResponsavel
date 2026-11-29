@@ -1,4 +1,4 @@
-"""Interface do jogo Plantão Responsável: fundo, HUD, cartões e fim de jogo.
+"""Interface do jogo Plantão Responsável: menu, fundos, HUD, cartões, pausa e fim de jogo.
 
 Responsável: Matheus (interface e recursos).
 
@@ -23,6 +23,16 @@ PISO_LINHA = (156, 114, 74)
 QUADRO = (38, 84, 62)
 QUADRO_MOLDURA = (120, 82, 46)
 GIZ = (225, 235, 225)
+
+CLINICA_PAREDE = (222, 238, 236)
+CLINICA_FAIXA = (110, 175, 170)
+CLINICA_PISO = (205, 215, 222)
+CLINICA_PISO_LINHA = (182, 194, 203)
+CLINICA_PAINEL = (248, 252, 252)
+CLINICA_MOLDURA = (60, 110, 150)
+CLINICA_CRUZ = (215, 60, 65)
+CLINICA_TEXTO = (40, 80, 110)
+CLINICA_MONITOR = (40, 170, 120)
 
 HUD_FUNDO = (35, 45, 60)
 HUD_TEXTO = (235, 240, 245)
@@ -50,6 +60,10 @@ FIM_TITULO = (240, 90, 90)
 FIM_VITORIA = (90, 210, 120)
 FIM_DICA = (170, 180, 195)
 FIM_SEPARADOR = (70, 85, 105)
+
+MENU_FUNDO = (28, 36, 50)
+MENU_OPCAO = (45, 58, 78)
+MENU_OPCAO_BORDA = (110, 200, 240)
 
 # ----------------------------------------------------------------------------
 # Medidas da interface
@@ -79,7 +93,15 @@ def pegar_fonte(tamanho, negrito=False):
 # ----------------------------------------------------------------------------
 # Fundo
 # ----------------------------------------------------------------------------
-def desenhar_fundo(tela):
+def desenhar_fundo(tela, ambiente="escola"):
+    """Desenha o fundo do ambiente escolhido: 'escola' ou 'clinica'."""
+    if ambiente == "clinica":
+        desenhar_fundo_clinica(tela)
+    else:
+        desenhar_fundo_escola(tela)
+
+
+def desenhar_fundo_escola(tela):
     """Desenha uma sala de aula: parede, quadro-negro e piso de madeira."""
     largura = tela.get_width()
     altura = tela.get_height()
@@ -114,6 +136,60 @@ def desenhar_fundo(tela):
     pygame.draw.rect(tela, RODAPE, (0, topo_piso - 8, largura, 8))
     for x in range(0, largura, 100):
         pygame.draw.line(tela, PISO_LINHA, (x, topo_piso), (x, altura), 2)
+
+
+def desenhar_cruz(tela, centro_x, centro_y, tamanho, cor):
+    """Desenha a cruz de saúde: um retângulo em pé e outro deitado."""
+    grossura = tamanho // 3
+    pygame.draw.rect(tela, cor, (centro_x - grossura // 2, centro_y - tamanho // 2,
+                                 grossura, tamanho))
+    pygame.draw.rect(tela, cor, (centro_x - tamanho // 2, centro_y - grossura // 2,
+                                 tamanho, grossura))
+
+
+def desenhar_fundo_clinica(tela):
+    """Desenha uma sala de clínica: parede clara, painel com cruz e monitor, piso de azulejo."""
+    largura = tela.get_width()
+    altura = tela.get_height()
+    altura_piso = 80
+    topo_piso = altura - altura_piso
+
+    # Parede com uma faixa colorida na altura das mãos.
+    tela.fill(CLINICA_PAREDE)
+    pygame.draw.rect(tela, CLINICA_FAIXA, (0, topo_piso - 70, largura, 12))
+
+    # Painel iluminado no mesmo lugar do quadro-negro da escola.
+    painel = pygame.Rect(0, 0, int(largura * 0.6), int(altura * 0.32))
+    painel.centerx = largura // 2
+    painel.top = 70
+    moldura = painel.inflate(16, 16)
+    pygame.draw.rect(tela, CLINICA_MOLDURA, moldura, border_radius=10)
+    pygame.draw.rect(tela, CLINICA_PAINEL, painel, border_radius=6)
+
+    # Cruz e frase no alto do painel.
+    desenhar_cruz(tela, painel.left + 40, painel.top + 32, 30, CLINICA_CRUZ)
+    titulo = pegar_fonte(22, negrito=True).render("Confira antes de aprovar!", True, CLINICA_TEXTO)
+    tela.blit(titulo, titulo.get_rect(midleft=(painel.left + 70, painel.top + 32)))
+
+    # Linha de batimentos cardíacos, como em um monitor.
+    base = painel.top + 115
+    x = painel.left + 25
+    fim = painel.right - 25
+    pontos = []
+    while x < fim:
+        pontos.extend([(x, base), (x + 30, base), (x + 38, base - 35),
+                       (x + 46, base + 20), (x + 54, base), (x + 90, base)])
+        x += 90
+    pontos = [(min(px, fim), py) for px, py in pontos]
+    pygame.draw.lines(tela, CLINICA_MONITOR, False, pontos, 3)
+
+    # Piso de azulejos.
+    pygame.draw.rect(tela, CLINICA_PISO, (0, topo_piso, largura, altura_piso))
+    pygame.draw.rect(tela, CLINICA_FAIXA, (0, topo_piso - 6, largura, 6))
+    for x in range(0, largura, 50):
+        pygame.draw.line(tela, CLINICA_PISO_LINHA, (x, topo_piso), (x, altura), 2)
+    for y in range(topo_piso + 40, altura, 40):
+        pygame.draw.line(tela, CLINICA_PISO_LINHA, (0, y), (largura, y), 2)
 
 
 # ----------------------------------------------------------------------------
@@ -299,6 +375,103 @@ def desenhar_cartao(tela, rect, dados, revisado=False):
 
 
 # ----------------------------------------------------------------------------
+# Menu
+# ----------------------------------------------------------------------------
+# Miniaturas dos fundos usadas no menu. Desenhar e reduzir o fundo a cada
+# quadro seria desperdício, então cada miniatura é feita uma vez e guardada.
+_previas = {}
+
+
+def pegar_previa(ambiente, tamanho_tela, tamanho_previa):
+    """Retorna uma miniatura do fundo do ambiente, guardada em cache."""
+    chave = (ambiente, tamanho_tela, tamanho_previa)
+    if chave not in _previas:
+        fundo = pygame.Surface(tamanho_tela)
+        desenhar_fundo(fundo, ambiente)
+        _previas[chave] = pygame.transform.smoothscale(fundo, tamanho_previa)
+    return _previas[chave]
+
+
+def desenhar_menu(tela, recorde=0):
+    """Desenha o menu inicial: título, as duas opções de ambiente e os controles."""
+    largura = tela.get_width()
+    altura = tela.get_height()
+    tela.fill(MENU_FUNDO)
+
+    # Título e subtítulo.
+    titulo = pegar_fonte(46, negrito=True).render("Plantão Responsável", True, HUD_TEXTO)
+    tela.blit(titulo, titulo.get_rect(center=(largura // 2, 65)))
+    subtitulo = pegar_fonte(18).render(
+        "Revise as sugestões da IA: confiança alta não garante acerto.", True, HUD_SECUNDARIO)
+    tela.blit(subtitulo, subtitulo.get_rect(center=(largura // 2, 108)))
+
+    # Opções de ambiente, cada uma com a miniatura do seu fundo.
+    opcoes = [("escola", "1 - Escola"), ("clinica", "2 - Clínica")]
+    tamanho_previa = (300, 180)
+    for i, (ambiente, nome) in enumerate(opcoes):
+        caixa = pygame.Rect(0, 0, 320, 250)
+        caixa.top = 140
+        if i == 0:
+            caixa.right = largura // 2 - 15
+        else:
+            caixa.left = largura // 2 + 15
+        pygame.draw.rect(tela, MENU_OPCAO, caixa, border_radius=12)
+        pygame.draw.rect(tela, MENU_OPCAO_BORDA, caixa, width=2, border_radius=12)
+
+        previa = pegar_previa(ambiente, tela.get_size(), tamanho_previa)
+        tela.blit(previa, previa.get_rect(midtop=(caixa.centerx, caixa.top + 10)))
+
+        texto = pegar_fonte(26, negrito=True).render(nome, True, HUD_TEXTO)
+        tela.blit(texto, texto.get_rect(center=(caixa.centerx, caixa.bottom - 30)))
+
+    # Como jogar e controles.
+    fonte = pegar_fonte(17)
+    linhas = [
+        "Pegue o cartão = APROVAR    |    Deixe cair = REJEITAR",
+        "Setas ou A/D: mover    |    Espaço: revisar    |    P: pausar    |    ESC: sair",
+    ]
+    for i, linha in enumerate(linhas):
+        texto = fonte.render(linha, True, HUD_SECUNDARIO)
+        tela.blit(texto, texto.get_rect(center=(largura // 2, 425 + i * 28)))
+
+    # Escolha e recorde.
+    escolha = pegar_fonte(22, negrito=True).render(
+        "Aperte 1 ou 2 para escolher o ambiente", True, HUD_TEXTO)
+    tela.blit(escolha, escolha.get_rect(center=(largura // 2, altura - 80)))
+    texto_recorde = pegar_fonte(20, negrito=True).render(f"Recorde: {recorde}", True, COMBO_DESTAQUE)
+    tela.blit(texto_recorde, texto_recorde.get_rect(center=(largura // 2, altura - 45)))
+
+
+# ----------------------------------------------------------------------------
+# Pausa
+# ----------------------------------------------------------------------------
+def escurecer_tela(tela):
+    """Cobre a tela com uma camada preta semitransparente (o jogo fica ao fundo)."""
+    escurecer = pygame.Surface(tela.get_size(), pygame.SRCALPHA)
+    escurecer.fill(FIM_ESCURECER)
+    tela.blit(escurecer, (0, 0))
+
+
+def desenhar_pausa(tela):
+    """Escurece a cena e mostra o aviso de pausa com os controles."""
+    escurecer_tela(tela)
+
+    painel = pygame.Rect(0, 0, 360, 170)
+    painel.center = (tela.get_width() // 2, tela.get_height() // 2)
+    pygame.draw.rect(tela, FIM_PAINEL, painel, border_radius=14)
+    pygame.draw.rect(tela, HUD_TEXTO, painel, width=2, border_radius=14)
+
+    titulo = pegar_fonte(48, negrito=True).render("PAUSADO", True, COMBO_DESTAQUE)
+    tela.blit(titulo, titulo.get_rect(center=(painel.centerx, painel.top + 55)))
+
+    fonte_dica = pegar_fonte(18)
+    dica_continuar = fonte_dica.render("P: continuar", True, FIM_DICA)
+    dica_sair = fonte_dica.render("ESC: sair", True, FIM_DICA)
+    tela.blit(dica_continuar, dica_continuar.get_rect(center=(painel.centerx, painel.top + 110)))
+    tela.blit(dica_sair, dica_sair.get_rect(center=(painel.centerx, painel.top + 138)))
+
+
+# ----------------------------------------------------------------------------
 # Fim de jogo
 # ----------------------------------------------------------------------------
 def taxa_de_acertos(acertos, total):
@@ -350,10 +523,7 @@ def desenhar_fim_de_jogo(tela, pontos, venceu=False, acertos=0, total=0, erros=N
     largura = tela.get_width()
     altura = tela.get_height()
 
-    # Camada preta semitransparente por cima de tudo (o jogo fica ao fundo).
-    escurecer = pygame.Surface((largura, altura), pygame.SRCALPHA)
-    escurecer.fill(FIM_ESCURECER)
-    tela.blit(escurecer, (0, 0))
+    escurecer_tela(tela)
 
     # Painel central.
     painel = pygame.Rect(0, 0, min(640, largura - 40), min(480, altura - 40))
