@@ -96,3 +96,14 @@ def test_limitar_linhas_sem_excesso_nao_muda_nada():
     """Se o texto já cabe, as linhas voltam iguais e sem "..."."""
     fonte = pegar_fonte(15)
     assert limitar_linhas(["Linha curta"], fonte, 200, 2) == ["Linha curta"]
+
+
+def test_balanco_do_passo_parado_e_andando():
+    """Parado não balança; andando, desce no máximo 3 px e inclina até 4 graus."""
+    from src.interface import BALANCO_ALTURA, BALANCO_ANGULO, balanco_do_passo
+
+    assert balanco_do_passo(0) == (0, 0)
+    for passo in range(1, 200):
+        descida, angulo = balanco_do_passo(passo)
+        assert 0 <= descida <= BALANCO_ALTURA
+        assert -BALANCO_ANGULO <= angulo <= BALANCO_ANGULO

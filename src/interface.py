@@ -7,6 +7,8 @@ então o jogo não depende de imagens externas.
 As medidas são tiradas da própria tela (tela.get_width / get_height),
 assim a interface acompanha o tamanho definido no main.py.
 """
+import math
+
 import pygame
 
 # ----------------------------------------------------------------------------
@@ -287,9 +289,25 @@ def desenhar_hud(tela, pontos, vidas, combo, rodada=1, cargas=CARGAS_MAXIMAS,
 # Revisor (jogador)
 # ----------------------------------------------------------------------------
 ALTURA_DESENHO_REVISOR = 64  # o corpo passa um pouco da base do rect de colisão
+VELOCIDADE_PASSO = 0.35  # quanto o balanço avança a cada quadro andando
+BALANCO_ALTURA = 3       # pixels que o corpo desce a cada passo
+BALANCO_ANGULO = 4       # graus que o corpo inclina para cada lado
 
 
-def desenhar_revisor(tela, rect, ambiente="escola", direcao=0):
+def balanco_do_passo(passo):
+    """Retorna (descida, angulo) do balanço para o quadro 'passo' da caminhada.
+
+    Parado (passo 0) não há balanço. Andando, o corpo desce até
+    BALANCO_ALTURA pixels a cada passo e inclina para um lado e para o outro.
+    A descida nunca é negativa: a cabeça não sobe acima do rect de colisão.
+    """
+    onda = math.sin(passo * VELOCIDADE_PASSO)
+    descida = round(abs(onda) * BALANCO_ALTURA)
+    angulo = onda * BALANCO_ANGULO
+    return descida, angulo
+
+
+def desenhar_revisor(tela, rect, ambiente="escola", direcao=0, passo=0):
     """Desenha o revisor: uma pessoa com prancheta numa mão e lupa na outra.
 
     'rect' é o retângulo de colisão criado em entidades.py. O desenho fica
@@ -299,6 +317,8 @@ def desenhar_revisor(tela, rect, ambiente="escola", direcao=0):
 
     'direcao' diz para onde a pessoa está andando: -1 (esquerda), 0 (parada,
     de frente) ou 1 (direita). Andando, ela fica de perfil com a lupa à frente.
+    'passo' conta os quadros seguidos de caminhada e faz o corpo balançar
+    (veja balanco_do_passo); com passo 0 a pessoa fica parada.
     """
     # Sombra no chão (semitransparente), sempre no mesmo lugar.
     sombra = pygame.Surface((80, 12), pygame.SRCALPHA)
@@ -312,7 +332,14 @@ def desenhar_revisor(tela, rect, ambiente="escola", direcao=0):
                     de_lado=(direcao != 0))
     if direcao < 0:
         pessoa = pygame.transform.flip(pessoa, True, False)
-    tela.blit(pessoa, rect.topleft)
+
+    # Balanço da caminhada: gira um pouco e desce. Girar muda o tamanho da
+    # superfície, então ela é posicionada pelo centro, e não pelo canto.
+    descida, angulo = balanco_do_passo(passo)
+    centro = (rect.centerx, rect.top + ALTURA_DESENHO_REVISOR // 2 + descida)
+    if angulo != 0:
+        pessoa = pygame.transform.rotate(pessoa, angulo)
+    tela.blit(pessoa, pessoa.get_rect(center=centro))
 
 
 def desenhar_pessoa(tela, rect, ambiente, de_lado):

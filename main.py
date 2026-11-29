@@ -87,6 +87,7 @@ def criar_estado(cartoes_do_ambiente, ambiente="escola"):
         "aviso": None,  # resultado da última decisão, mostrado por alguns segundos
         "revisor": entidades.criar_revisor(),
         "direcao": 0,  # para onde o revisor anda: -1 esquerda, 0 parado, 1 direita
+        "passo": 0,  # quadros seguidos andando (faz o revisor balançar)
         "cartoes_na_tela": [],
         "baralho": [],
         "todos_cartoes": cartoes_do_ambiente,
@@ -213,6 +214,12 @@ def atualizar(estado):
     else:
         estado["direcao"] = 0
 
+    # Andando, o passo avança e o revisor balança; parado, volta ao zero.
+    if deslocamento != 0:
+        estado["passo"] += 1
+    else:
+        estado["passo"] = 0
+
     # Solta um cartão novo de tempos em tempos
     estado["tempo_proximo"] -= 1
     if estado["tempo_proximo"] <= 0 and len(estado["cartoes_na_tela"]) < MAX_CARTOES_NA_TELA:
@@ -259,7 +266,9 @@ def desenhar(tela, estado):
         for cartao in estado["cartoes_na_tela"]:
             interface.desenhar_cartao(tela, cartao["rect"], cartao["dados"])
 
-    interface.desenhar_revisor(tela, estado["revisor"], estado["ambiente"], estado["direcao"])
+    interface.desenhar_revisor(
+        tela, estado["revisor"], estado["ambiente"], estado["direcao"], estado["passo"]
+    )
     interface.desenhar_hud(tela, estado["pontos"], estado["vidas"], estado["combo"])
 
     if estado["fim"]:
