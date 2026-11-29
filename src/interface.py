@@ -29,6 +29,8 @@ HUD_TEXTO = (235, 240, 245)
 CORACAO = (220, 60, 70)
 CORACAO_VAZIO = (90, 100, 115)
 COMBO_DESTAQUE = (255, 200, 60)
+HUD_SECUNDARIO = (170, 180, 195)
+LUPA = (110, 200, 240)
 
 CARTAO_FUNDO = (250, 250, 252)
 CARTAO_BORDA = (70, 80, 100)
@@ -49,6 +51,8 @@ FIM_DICA = (170, 180, 195)
 # ----------------------------------------------------------------------------
 ALTURA_HUD = 50
 VIDAS_MAXIMAS = 3  # mesmo valor de VIDAS_INICIAIS no main.py
+CARGAS_MAXIMAS = 3
+TOTAL_RODADAS = 3
 
 # ----------------------------------------------------------------------------
 # Fontes
@@ -123,24 +127,52 @@ def desenhar_coracao(tela, centro_x, centro_y, tamanho, cor):
     pygame.draw.polygon(tela, cor, pontas)
 
 
-def desenhar_hud(tela, pontos, vidas, combo):
-    """Desenha a faixa do topo: pontos à esquerda, combo no meio e vidas à direita."""
+def desenhar_lupa(tela, centro_x, centro_y, cor):
+    """Desenha uma lupa (uma carga de revisão): aro redondo e cabo inclinado."""
+    pygame.draw.circle(tela, cor, (centro_x - 2, centro_y - 2), 7, width=3)
+    pygame.draw.line(tela, cor, (centro_x + 3, centro_y + 3),
+                     (centro_x + 8, centro_y + 8), 3)
+
+
+def desenhar_hud(tela, pontos, vidas, combo, rodada=1, cargas=CARGAS_MAXIMAS,
+                 recorde=0):
+    """Desenha a faixa do topo com os dados da partida.
+
+    Da esquerda para a direita: pontos e recorde, rodada, combo,
+    cargas de revisão (lupas) e vidas (corações).
+    """
     largura = tela.get_width()
     centro_y = ALTURA_HUD // 2
-    fonte = pegar_fonte(24, negrito=True)
+    fonte = pegar_fonte(22, negrito=True)
 
     pygame.draw.rect(tela, HUD_FUNDO, (0, 0, largura, ALTURA_HUD))
 
-    # Pontos.
+    # Pontos em cima e recorde embaixo, em letra menor.
     texto_pontos = fonte.render(f"Pontos: {pontos}", True, HUD_TEXTO)
-    tela.blit(texto_pontos, texto_pontos.get_rect(midleft=(20, centro_y)))
+    tela.blit(texto_pontos, texto_pontos.get_rect(midleft=(20, centro_y - 9)))
+    texto_recorde = pegar_fonte(15).render(f"Recorde: {recorde}", True, HUD_SECUNDARIO)
+    tela.blit(texto_recorde, texto_recorde.get_rect(midleft=(20, centro_y + 13)))
+
+    # Rodada atual.
+    texto_rodada = fonte.render(f"Rodada {rodada}/{TOTAL_RODADAS}", True, HUD_TEXTO)
+    tela.blit(texto_rodada, texto_rodada.get_rect(center=(int(largura * 0.32), centro_y)))
 
     # Combo: só aparece em destaque quando há uma sequência de acertos.
     if combo > 1:
-        texto_combo = fonte.render(f"Combo x{combo}", True, COMBO_DESTAQUE)
+        cor_combo = COMBO_DESTAQUE
     else:
-        texto_combo = fonte.render(f"Combo x{combo}", True, CORACAO_VAZIO)
+        cor_combo = CORACAO_VAZIO
+    texto_combo = fonte.render(f"Combo x{combo}", True, cor_combo)
     tela.blit(texto_combo, texto_combo.get_rect(center=(largura // 2, centro_y)))
+
+    # Cargas de revisão: lupas acesas para as disponíveis e apagadas para as gastas.
+    for i in range(CARGAS_MAXIMAS):
+        x = int(largura * 0.66) + i * 28
+        if i < cargas:
+            cor = LUPA
+        else:
+            cor = CORACAO_VAZIO
+        desenhar_lupa(tela, x, centro_y, cor)
 
     # Vidas: corações cheios para as vidas restantes e apagados para as perdidas.
     tamanho = 22
