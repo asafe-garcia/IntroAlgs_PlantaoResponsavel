@@ -17,7 +17,7 @@ Plantão Responsável é um jogo em que o jogador controla um revisor que superv
 
 ## Objetivo do jogador
 
-O objetivo é aprovar as sugestões corretas da IA (coletando os cartões) e rejeitar as incorretas (deixando-as passar), usando a revisão humana de forma estratégica. Para vencer, o jogador precisa concluir as 3 rodadas do ambiente escolhido com pelo menos 1 vida e uma taxa mínima de decisões corretas.
+O objetivo é aprovar as sugestões corretas da IA (coletando os cartões) e rejeitar as incorretas (deixando-as passar), usando a revisão humana de forma estratégica. Para vencer, o jogador precisa concluir as 3 rodadas do ambiente escolhido com pelo menos 1 vida e pelo menos 70% de decisões corretas.
 
 ## Regras do jogo
 
@@ -66,7 +66,11 @@ Novidades desta entrega:
 - **aviso na tela** depois de cada decisão, com o resultado (acertou ou errou, aprovou ou rejeitou) e a explicação do cartão;
 - **HUD** com pontos, recorde, rodada, combo, cargas de revisão (lupas) e vidas;
 - **tela final** com VITÓRIA ou FIM DE JOGO, pontuação, taxa de acertos e a lista dos cartões errados com a explicação de cada um. **Enter** (ou R) joga de novo, **M** volta ao menu e **ESC** sai;
-- **marca de revisão** no cartão (CONFIÁVEL ou NÃO CONFIÁVEL) e **tela de pausa**, prontas na interface;
+- **3 rodadas de 8 cartões**, com o aviso "Rodada X de 3" e cartões mais rápidos a cada rodada (velocidade 3, 4 e 5);
+- **revisão com cargas**: **Espaço** gasta 1 carga e mostra no cartão mais próximo se ele é CONFIÁVEL ou NÃO CONFIÁVEL; a cada 5 acertos seguidos o jogador recupera 1 carga (no máximo 3);
+- **vitória ou derrota**: vence quem termina as 3 rodadas com pelo menos 1 vida e 70% de acertos; perder todas as vidas encerra a partida na hora;
+- **recorde salvo em arquivo** (`data/recorde.txt`), mostrado no menu, no HUD e atualizado no fim da partida;
+- **pausa** com a tecla **P** (o jogo para e aparece a tela de pausa);
 - correção dos acentos dos cartões no Windows (o JSON passou a ser lido em UTF-8).
 
 ## Como executar o projeto
@@ -118,12 +122,17 @@ python -m pytest
 - `filtrar_por_ambiente(cartoes, ambiente) -> lista`
 - `calcular_pontos(pontos, combo, acertou) -> (pontos, combo)`
 - `perder_vida(vidas) -> int`
+- `velocidade_da_rodada(rodada) -> int` (3, 4 e 5)
+- `venceu(vidas, taxa) -> bool`
+- `usar_revisao(cargas) -> int`
+- `recarregar_revisoes(cargas, combo) -> int`
 
 **entidades.py**
 - `criar_revisor() -> pygame.Rect`
 - `mover_revisor(revisor, teclas)`
-- `criar_cartao(cartao_dados) -> {"rect": pygame.Rect, "dados": cartao_dados}`
-- `atualizar_cartao(cartao)`
+- `criar_cartao(cartao_dados, velocidade=3, cartoes_existentes=None) -> {"rect", "dados", "velocidade"}`
+- `atualizar_cartao(cartao, cartoes_existentes=None)`
+- `cartao_mais_proximo(revisor, cartoes) -> cartão ou None`
 - `saiu_da_tela(cartao) -> bool`
 - `colidiu(revisor, cartao) -> bool`
 
@@ -135,8 +144,13 @@ python -m pytest
 - `desenhar_cartao(tela, cartao_rect, cartao_dados, revisado=False)`
 - `desenhar_hud(tela, pontos, vidas, combo, rodada=1, cargas=3, recorde=0)`
 - `desenhar_fim_de_jogo(tela, pontos, venceu=False, acertos=0, total=0, erros=None)`
+- `desenhar_pausa(tela)`
+- `taxa_de_acertos(acertos, total) -> int` (usada também para decidir a vitória)
+- `pegar_fonte(tamanho, negrito=False)` (usada no aviso "Rodada X de 3")
 
-A interface também já tem `desenhar_pausa(tela)`, que o `main.py` ainda não chama.
+**dados.py** (do template)
+- `carregar_recorde(caminho) -> int`
+- `salvar_recorde(caminho, pontuacao)`
 
 Nas funções da interface, os parâmetros com valor padrão (`=`) são opcionais. Em `desenhar_fim_de_jogo`, `erros` é uma lista de dicionários `{"texto", "aprovou", "explicacao"}`, um para cada cartão em que o jogador errou.
 
