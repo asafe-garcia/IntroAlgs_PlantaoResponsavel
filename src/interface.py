@@ -44,7 +44,9 @@ CONFIANCA_TRILHO = (225, 222, 238)
 FIM_ESCURECER = (0, 0, 0, 160)  # o 4º valor é a transparência (0 a 255)
 FIM_PAINEL = (35, 45, 60)
 FIM_TITULO = (240, 90, 90)
+FIM_VITORIA = (90, 210, 120)
 FIM_DICA = (170, 180, 195)
+FIM_SEPARADOR = (70, 85, 105)
 
 # ----------------------------------------------------------------------------
 # Medidas da interface
@@ -261,8 +263,52 @@ def desenhar_cartao(tela, rect, dados):
 # ----------------------------------------------------------------------------
 # Fim de jogo
 # ----------------------------------------------------------------------------
-def desenhar_fim_de_jogo(tela, pontos):
-    """Escurece a cena e mostra um painel com a pontuação final e os controles."""
+def taxa_de_acertos(acertos, total):
+    """Retorna a porcentagem de acertos (0 a 100), arredondada.
+
+    Se nenhuma decisão foi tomada (total 0), a taxa é 0.
+    """
+    if total <= 0:
+        return 0
+    return round(acertos * 100 / total)
+
+
+def linhas_dos_erros(explicacoes, fonte, largura_maxima, max_linhas):
+    """Monta as linhas da lista de erros, com um "• " no começo de cada item.
+
+    Explicações repetidas aparecem uma vez só. Se a lista não couber em
+    max_linhas, a última linha avisa quantos erros ficaram de fora.
+    """
+    unicas = []
+    for explicacao in explicacoes:
+        if explicacao not in unicas:
+            unicas.append(explicacao)
+
+    linhas = []
+    for i, explicacao in enumerate(unicas):
+        item = quebrar_texto("• " + explicacao, fonte, largura_maxima)
+        restantes = len(unicas) - i
+        # Guarda uma linha para o aviso, caso ainda falte algum item depois deste.
+        if restantes > 1:
+            espaco = max_linhas - 1
+        else:
+            espaco = max_linhas
+        if len(linhas) + len(item) > espaco:
+            linhas.append(f"... e mais {restantes} erro(s)")
+            return linhas
+        linhas.extend(item)
+    return linhas
+
+
+def desenhar_fim_de_jogo(tela, pontos, venceu=False, acertos=0, total=0, erros=None):
+    """Escurece a cena e mostra o painel final da partida.
+
+    Mostra VITÓRIA ou FIM DE JOGO, a pontuação, a taxa de acertos e a lista
+    com as explicações dos cartões em que o jogador errou.
+    'erros' é uma lista de textos (o campo 'explicacao' de cada cartão errado).
+    """
+    if erros is None:
+        erros = []
     largura = tela.get_width()
     altura = tela.get_height()
 
@@ -272,20 +318,54 @@ def desenhar_fim_de_jogo(tela, pontos):
     tela.blit(escurecer, (0, 0))
 
     # Painel central.
-    painel = pygame.Rect(0, 0, 440, 230)
+    painel = pygame.Rect(0, 0, min(640, largura - 40), min(480, altura - 40))
     painel.center = (largura // 2, altura // 2)
     pygame.draw.rect(tela, FIM_PAINEL, painel, border_radius=14)
     pygame.draw.rect(tela, HUD_TEXTO, painel, width=2, border_radius=14)
 
-    titulo = pegar_fonte(48, negrito=True).render("FIM DE JOGO", True, FIM_TITULO)
-    tela.blit(titulo, titulo.get_rect(center=(painel.centerx, painel.top + 55)))
+    # Título: verde na vitória e vermelho na derrota.
+    if venceu:
+        titulo = pegar_fonte(48, negrito=True).render("VITÓRIA!", True, FIM_VITORIA)
+    else:
+        titulo = pegar_fonte(48, negrito=True).render("FIM DE JOGO", True, FIM_TITULO)
+    tela.blit(titulo, titulo.get_rect(center=(painel.centerx, painel.top + 45)))
 
-    texto_pontos = pegar_fonte(28, negrito=True).render(
-        f"Pontuação final: {pontos}", True, HUD_TEXTO)
-    tela.blit(texto_pontos, texto_pontos.get_rect(center=(painel.centerx, painel.top + 120)))
+    # Pontuação e taxa de acertos.
+    fonte_resumo = pegar_fonte(24, negrito=True)
+    texto_pontos = fonte_resumo.render(f"Pontuação final: {pontos}", True, HUD_TEXTO)
+    tela.blit(texto_pontos, texto_pontos.get_rect(center=(painel.centerx, painel.top + 100)))
+    texto_taxa = fonte_resumo.render(
+        f"Acertos: {acertos}/{total} ({taxa_de_acertos(acertos, total)}%)", True, HUD_TEXTO)
+    tela.blit(texto_taxa, texto_taxa.get_rect(center=(painel.centerx, painel.top + 132)))
 
+    # Linha separando o resumo da lista de erros.
+    margem = 30
+    y_separador = painel.top + 160
+    pygame.draw.line(tela, FIM_SEPARADOR, (painel.left + margem, y_separador),
+                     (painel.right - margem, y_separador), 2)
+
+    # Lista com as explicações dos erros.
+    fonte_secao = pegar_fonte(18, negrito=True)
+    fonte_erro = pegar_fonte(15)
+    topo_lista = y_separador + 14
+    if len(erros) == 0:
+        texto = fonte_secao.render("Nenhum erro. Ótima revisão!", True, FIM_VITORIA)
+        tela.blit(texto, (painel.left + margem, topo_lista))
+    else:
+        texto = fonte_secao.render("Por que essas decisões estavam erradas:", True, COMBO_DESTAQUE)
+        tela.blit(texto, (painel.left + margem, topo_lista))
+
+        altura_linha = fonte_erro.get_linesize()
+        y = topo_lista + 30
+        fim_lista = painel.bottom - 70
+        max_linhas = max(1, (fim_lista - y) // altura_linha)
+        linhas = linhas_dos_erros(erros, fonte_erro, painel.width - 2 * margem, max_linhas)
+        for linha in linhas:
+            superficie = fonte_erro.render(linha, True, HUD_TEXTO)
+            tela.blit(superficie, (painel.left + margem, y))
+            y += altura_linha
+
+    # Controles.
     fonte_dica = pegar_fonte(18)
-    dica_reiniciar = fonte_dica.render("Enter ou R: jogar de novo", True, FIM_DICA)
-    dica_sair = fonte_dica.render("ESC: sair", True, FIM_DICA)
-    tela.blit(dica_reiniciar, dica_reiniciar.get_rect(center=(painel.centerx, painel.top + 170)))
-    tela.blit(dica_sair, dica_sair.get_rect(center=(painel.centerx, painel.top + 198)))
+    dica = fonte_dica.render("Enter ou R: jogar de novo    |    ESC: sair", True, FIM_DICA)
+    tela.blit(dica, dica.get_rect(center=(painel.centerx, painel.bottom - 30)))
