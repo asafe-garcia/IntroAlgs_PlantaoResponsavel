@@ -86,6 +86,7 @@ def criar_estado(cartoes_do_ambiente, ambiente="escola"):
         "erros": [],  # cartões em que o jogador errou: {texto, aprovou, explicacao}
         "aviso": None,  # resultado da última decisão, mostrado por alguns segundos
         "revisor": entidades.criar_revisor(),
+        "direcao": 0,  # para onde o revisor anda: -1 esquerda, 0 parado, 1 direita
         "cartoes_na_tela": [],
         "baralho": [],
         "todos_cartoes": cartoes_do_ambiente,
@@ -200,7 +201,17 @@ def atualizar(estado):
             estado["aviso"] = None
 
     teclas = pygame.key.get_pressed()
+    x_antes = estado["revisor"].x
     entidades.mover_revisor(estado["revisor"], teclas)
+
+    # A direção sai do quanto o revisor andou (encostado na borda, fica de frente).
+    deslocamento = estado["revisor"].x - x_antes
+    if deslocamento > 0:
+        estado["direcao"] = 1
+    elif deslocamento < 0:
+        estado["direcao"] = -1
+    else:
+        estado["direcao"] = 0
 
     # Solta um cartão novo de tempos em tempos
     estado["tempo_proximo"] -= 1
@@ -248,7 +259,7 @@ def desenhar(tela, estado):
         for cartao in estado["cartoes_na_tela"]:
             interface.desenhar_cartao(tela, cartao["rect"], cartao["dados"])
 
-    interface.desenhar_revisor(tela, estado["revisor"], estado["ambiente"])
+    interface.desenhar_revisor(tela, estado["revisor"], estado["ambiente"], estado["direcao"])
     interface.desenhar_hud(tela, estado["pontos"], estado["vidas"], estado["combo"])
 
     if estado["fim"]:

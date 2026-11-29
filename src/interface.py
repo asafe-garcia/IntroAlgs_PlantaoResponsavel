@@ -286,21 +286,43 @@ def desenhar_hud(tela, pontos, vidas, combo, rodada=1, cargas=CARGAS_MAXIMAS,
 # ----------------------------------------------------------------------------
 # Revisor (jogador)
 # ----------------------------------------------------------------------------
-def desenhar_revisor(tela, rect, ambiente="escola"):
+ALTURA_DESENHO_REVISOR = 64  # o corpo passa um pouco da base do rect de colisão
+
+
+def desenhar_revisor(tela, rect, ambiente="escola", direcao=0):
     """Desenha o revisor: uma pessoa com prancheta numa mão e lupa na outra.
 
     'rect' é o retângulo de colisão criado em entidades.py. O desenho fica
     dentro da largura dele e o topo da cabeça coincide com o topo do rect,
     então o cartão encosta na pessoa no mesmo momento em que conta a colisão.
     Na escola a pessoa usa um suéter azul; na clínica, jaleco e estetoscópio.
+
+    'direcao' diz para onde a pessoa está andando: -1 (esquerda), 0 (parada,
+    de frente) ou 1 (direita). Andando, ela fica de perfil com a lupa à frente.
+    """
+    # Sombra no chão (semitransparente), sempre no mesmo lugar.
+    sombra = pygame.Surface((80, 12), pygame.SRCALPHA)
+    pygame.draw.ellipse(sombra, SOMBRA, sombra.get_rect())
+    tela.blit(sombra, (rect.centerx - 40, rect.top + 54))
+
+    # A pessoa é desenhada virada para a direita numa superfície separada.
+    # Para a esquerda, basta espelhar essa superfície na horizontal.
+    pessoa = pygame.Surface((rect.width, ALTURA_DESENHO_REVISOR), pygame.SRCALPHA)
+    desenhar_pessoa(pessoa, pygame.Rect(0, 0, rect.width, rect.height), ambiente,
+                    de_lado=(direcao != 0))
+    if direcao < 0:
+        pessoa = pygame.transform.flip(pessoa, True, False)
+    tela.blit(pessoa, rect.topleft)
+
+
+def desenhar_pessoa(tela, rect, ambiente, de_lado):
+    """Desenha a pessoa do revisor dentro de 'rect', virada para a direita.
+
+    De frente (de_lado=False) o rosto fica centralizado. De lado, os olhos e a
+    boca vão para a direita, aparece o nariz e o cabelo cobre a nuca.
     """
     cx = rect.centerx
     topo = rect.top
-
-    # Sombra no chão (semitransparente).
-    sombra = pygame.Surface((80, 12), pygame.SRCALPHA)
-    pygame.draw.ellipse(sombra, SOMBRA, sombra.get_rect())
-    tela.blit(sombra, (cx - 40, topo + 54))
 
     if ambiente == "clinica":
         cor_roupa = JALECO
@@ -342,11 +364,21 @@ def desenhar_revisor(tela, rect, ambiente="escola"):
     pygame.draw.rect(tela, LUPA, (cracha.x, cracha.y, cracha.width, 3), border_radius=1)
 
     # Cabeça: cabelo atrás, rosto na frente, olhos e sorriso.
-    pygame.draw.circle(tela, CABELO, (cx, topo + 12), 12)
-    pygame.draw.circle(tela, PELE, (cx, topo + 15), 10)
-    pygame.draw.circle(tela, OLHOS, (cx - 4, topo + 15), 2)
-    pygame.draw.circle(tela, OLHOS, (cx + 4, topo + 15), 2)
-    pygame.draw.arc(tela, OLHOS, (cx - 4, topo + 15, 8, 6), 3.4, 6.0, 1)
+    if de_lado:
+        # De perfil: rosto e olhos deslocados para a frente, cabelo na nuca e nariz.
+        pygame.draw.circle(tela, CABELO, (cx - 2, topo + 12), 12)
+        pygame.draw.circle(tela, PELE, (cx + 1, topo + 15), 10)
+        pygame.draw.circle(tela, CABELO, (cx - 7, topo + 15), 5)
+        pygame.draw.circle(tela, PELE, (cx + 10, topo + 17), 3)
+        pygame.draw.circle(tela, OLHOS, (cx + 2, topo + 15), 2)
+        pygame.draw.circle(tela, OLHOS, (cx + 7, topo + 15), 2)
+        pygame.draw.arc(tela, OLHOS, (cx + 1, topo + 16, 7, 6), 3.4, 6.0, 1)
+    else:
+        pygame.draw.circle(tela, CABELO, (cx, topo + 12), 12)
+        pygame.draw.circle(tela, PELE, (cx, topo + 15), 10)
+        pygame.draw.circle(tela, OLHOS, (cx - 4, topo + 15), 2)
+        pygame.draw.circle(tela, OLHOS, (cx + 4, topo + 15), 2)
+        pygame.draw.arc(tela, OLHOS, (cx - 4, topo + 15, 8, 6), 3.4, 6.0, 1)
 
     # Prancheta na mão esquerda.
     prancheta = pygame.Rect(rect.left + 2, topo + 12, 22, 30)
