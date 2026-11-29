@@ -60,20 +60,34 @@ def desenhar_revisor(tela, revisor):
                      (revisor.right - 28, revisor.y + 27), 3)
 
 
-def criar_cartao(cartao_dados):
-    """Cria um cartão acima da tela, usando o dicionário vindo do JSON.
-
-    Retorna {'rect': pygame.Rect, 'dados': cartao_dados, 'velocidade': int},
-    conforme esperado pelo main.py e pela interface.py.
-    A verdade ('confiavel') permanece nos dados, sem desenho neste módulo.
-    """
+def criar_cartao(cartao_dados, velocidade=3):
+    """Cria um cartão com a velocidade desejada."""
     x = random.randint(0, LARGURA_TELA - LARGURA_CARTAO)
-    rect = pygame.Rect(x, -ALTURA_CARTAO, LARGURA_CARTAO, ALTURA_CARTAO)
+    rect = pygame.Rect(
+        x, -ALTURA_CARTAO, LARGURA_CARTAO, ALTURA_CARTAO
+    )
+
     return {
         "rect": rect,
         "dados": cartao_dados,
-        "velocidade": VELOCIDADE_CARTAO,
+        "velocidade": velocidade,
     }
+
+def cartao_mais_proximo(revisor, cartoes):
+    """Retorna o cartão mais próximo ou None."""
+    if not cartoes:
+        return None
+
+    x_revisor, y_revisor = revisor.center
+
+    def distancia_quadrada(cartao):
+        x_cartao, y_cartao = cartao["rect"].center
+        return (
+            (x_cartao - x_revisor) ** 2
+            + (y_cartao - y_revisor) ** 2
+        )
+
+    return min(cartoes, key=distancia_quadrada)
 
 
 def atualizar_cartao(cartao):
