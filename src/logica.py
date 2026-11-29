@@ -41,6 +41,36 @@ def filtrar_por_ambiente(cartoes, ambiente):
 
     return cartoes_filtrados
 
+def velocidade_da_rodada(rodada):
+    """Devolve 3, 4 e 5 para as rodadas 1, 2 e 3 respectivamente"""
+    if rodada == 1:
+        return 3
+    elif rodada == 2:
+        return 4
+    elif rodada == 3:
+        return 5
+    else:
+        return 3 + (rodada - 1)
+
+def venceu(vidas, taxa):
+    """Devolve true caso tenha vidas e taxa >= 70"""
+    if vidas > 0 and taxa >= 70:
+        return True
+    return False
+
+def usar_revisao(cargas):
+    """Devolve a quantidade de cargas após o uso de uma carga"""
+    if cargas > 0:
+        return cargas - 1
+    return cargas
+
+def recarregar_revisoes(cargas, combo):
+    """Devolve a quantidade de cargas após 5 acertos seguidos que acrescenta uma carga"""
+    if (cargas < 3 and combo % 5 == 0 and combo > 0):
+        return cargas + 1
+    return cargas
+
+
 
 
     
