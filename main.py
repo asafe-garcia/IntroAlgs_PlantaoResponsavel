@@ -5,9 +5,12 @@ Responsável: Erick (núcleo e integração).
 Este arquivo só junta as partes do grupo:
 - logica.py    (Asafe)    -> cartões do JSON, pontos, combo e vidas
 - entidades.py (Caio) -> revisor e cartões que caem
-- interface.py (Matheus) -> fundo, HUD, cartões e tela de fim de jogo
+- interface.py (Matheus) -> menu, fundos, HUD, cartões e tela de fim de jogo
 
-Regras da Entrega 2 (ambiente ESCOLA):
+O jogo começa no menu, onde o jogador escolhe o ambiente:
+tecla 1 = escola, tecla 2 = clínica. Cada ambiente tem fundo e cartões próprios.
+
+Regras:
 - o revisor COLETOU o cartão   -> APROVOU a sugestão da IA
 - deixou o cartão PASSAR       -> REJEITOU a sugestão da IA
 - acerto (aprovar o correto ou rejeitar o incorreto) soma pontos e combo
@@ -37,10 +40,18 @@ ALTURA_TELA = 600
 FPS = 60
 TITULO_JOGO = "Plantão Responsável"
 
-AMBIENTE = "escola"
+# Teclas do menu e o ambiente que cada uma escolhe (o nome é o mesmo do JSON).
+# K_KP1 e K_KP2 são o 1 e o 2 do teclado numérico.
+AMBIENTES_DO_MENU = {
+    pygame.K_1: "escola",
+    pygame.K_KP1: "escola",
+    pygame.K_2: "clinica",
+    pygame.K_KP2: "clinica",
+}
 VIDAS_INICIAIS = 3
 INTERVALO_CARTOES = 150  # quadros entre um cartão e outro (2,5 s a 60 FPS)
 MAX_CARTOES_NA_TELA = 2
+DURACAO_AVISO = 180  # quadros que o aviso da última decisão fica na tela (3 s)
 
 PASTA_RAIZ = os.path.dirname(os.path.abspath(__file__))
 
@@ -55,15 +66,28 @@ def caminho_dos_cartoes():
 
 
 # ----------------------------------------------------------------------------
-# Estado da partida
+# Estados: menu e partida
 # ----------------------------------------------------------------------------
-def criar_estado(cartoes_do_ambiente):
+def criar_menu():
+    """Monta o estado do menu inicial (ainda sem ambiente escolhido)."""
+    return {"tela": "menu"}
+
+
+def criar_estado(cartoes_do_ambiente, ambiente="escola"):
     """Monta o estado de uma partida nova num dicionário."""
     return {
+        "tela": "jogo",
+        "ambiente": ambiente,
         "pontos": 0,
         "vidas": VIDAS_INICIAIS,
         "combo": 0,
+        "acertos": 0,
+        "decisoes": 0,
+        "erros": [],  # cartões em que o jogador errou: {texto, aprovou, explicacao}
+        "aviso": None,  # resultado da última decisão, mostrado por alguns segundos
         "revisor": entidades.criar_revisor(),
+        "direcao": 0,  # para onde o revisor anda: -1 esquerda, 0 parado, 1 direita
+        "passo": 0,  # quadros seguidos andando (faz o revisor balançar)
         "cartoes_na_tela": [],
         "baralho": [],
         "todos_cartoes": cartoes_do_ambiente,
@@ -71,6 +95,18 @@ def criar_estado(cartoes_do_ambiente):
         "ultima_mensagem": "Pegue = APROVAR | Deixe cair = REJEITAR",
         "fim": False,
     }
+
+
+def iniciar_partida(cartoes, ambiente):
+    """Começa uma partida no ambiente escolhido.
+
+    Devolve o estado da partida, ou None se o JSON não tiver cartões desse ambiente.
+    """
+    cartoes_do_ambiente = logica.filtrar_por_ambiente(cartoes, ambiente)
+    if len(cartoes_do_ambiente) == 0:
+        print("Nenhum cartão do ambiente", ambiente, "foi encontrado no JSON.")
+        return None
+    return criar_estado(cartoes_do_ambiente, ambiente)
 
 
 def sortear_proximo(estado):
@@ -84,6 +120,25 @@ def sortear_proximo(estado):
 def registrar_decisao(estado, cartao_dados, aprovou):
     """Aplica a decisão do jogador: pontos, combo, vidas e mensagem."""
     acertou = aprovou == cartao_dados["confiavel"]
+
+    # Resumo para a tela final: taxa de acertos e os cartões errados.
+    estado["decisoes"] += 1
+    if acertou:
+        estado["acertos"] += 1
+    else:
+        estado["erros"].append({
+            "texto": cartao_dados["texto"],
+            "aprovou": aprovou,
+            "explicacao": cartao_dados["explicacao"],
+        })
+
+    # Aviso na tela com o resultado e o motivo.
+    estado["aviso"] = {
+        "acertou": acertou,
+        "aprovou": aprovou,
+        "explicacao": cartao_dados["explicacao"],
+        "tempo": DURACAO_AVISO,
+    }
 
     estado["pontos"], estado["combo"] = logica.calcular_pontos(
         estado["pontos"], estado["combo"], acertou
@@ -104,30 +159,66 @@ def registrar_decisao(estado, cartao_dados, aprovou):
 # ----------------------------------------------------------------------------
 # As três etapas do loop: eventos, atualização e desenho
 # ----------------------------------------------------------------------------
-def processar_eventos(estado, cartoes_do_ambiente):
-    """Trata fechar a janela, ESC (sair) e Enter/R (reiniciar no fim de jogo).
+def processar_eventos(estado, cartoes):
+    """Trata as teclas e o botão de fechar a janela.
 
+    - ESC ou fechar a janela: sai do jogo.
+    - No menu: 1 (escola) ou 2 (clínica) começa a partida.
+    - No fim de jogo: Enter/R joga de novo no mesmo ambiente; M volta ao menu.
+
+    'cartoes' é a lista com os cartões de todos os ambientes.
     Devolve (rodando, estado).
     """
     for evento in pygame.event.get():
         if evento.type == pygame.QUIT:
             return False, estado
-        if evento.type == pygame.KEYDOWN:
-            if evento.key == pygame.K_ESCAPE:
-                return False, estado
-            reiniciar = evento.key in (pygame.K_RETURN, pygame.K_r)
-            if reiniciar and estado["fim"]:
-                estado = criar_estado(cartoes_do_ambiente)
+        if evento.type != pygame.KEYDOWN:
+            continue
+        if evento.key == pygame.K_ESCAPE:
+            return False, estado
+
+        if estado["tela"] == "menu":
+            if evento.key in AMBIENTES_DO_MENU:
+                partida = iniciar_partida(cartoes, AMBIENTES_DO_MENU[evento.key])
+                if partida is not None:
+                    estado = partida
+        elif estado["fim"]:
+            if evento.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_r):
+                estado = criar_estado(estado["todos_cartoes"], estado["ambiente"])
+            elif evento.key == pygame.K_m:
+                estado = criar_menu()
     return True, estado
 
 
 def atualizar(estado):
     """Atualiza um quadro: move o revisor, solta e derruba cartões, colisões."""
-    if estado["fim"]:
+    if estado["tela"] != "jogo" or estado["fim"]:
         return
 
+    # O aviso da última decisão some depois de DURACAO_AVISO quadros.
+    if estado["aviso"] is not None:
+        estado["aviso"]["tempo"] -= 1
+        if estado["aviso"]["tempo"] <= 0:
+            estado["aviso"] = None
+
     teclas = pygame.key.get_pressed()
+    x_antes = estado["revisor"].x
     entidades.mover_revisor(estado["revisor"], teclas)
+
+    # A direção sai do quanto o revisor andou (encostado na borda, fica de frente).
+    deslocamento = estado["revisor"].x - x_antes
+    if deslocamento > 0:
+        estado["direcao"] = 1
+    elif deslocamento < 0:
+        estado["direcao"] = -1
+    else:
+        estado["direcao"] = 0
+
+    # Andando, o passo avança e o revisor balança; parado, volta ao zero.
+    if deslocamento != 0:
+        estado["passo"] += 1
+    else:
+        estado["passo"] = 0
 
     # Solta um cartão novo de tempos em tempos
     estado["tempo_proximo"] -= 1
@@ -152,23 +243,50 @@ def atualizar(estado):
 
 
 def desenhar(tela, estado):
-    """Desenha a cena na ordem: fundo, cartões, revisor, HUD e fim de jogo."""
-    interface.desenhar_fundo(tela)
+    """Desenha o menu ou a partida.
 
-    for cartao in estado["cartoes_na_tela"]:
-        interface.desenhar_cartao(tela, cartao["rect"], cartao["dados"])
+    Na partida, a ordem é: fundo, aviso, cartões, revisor, HUD e fim de jogo.
+    O aviso vem antes dos cartões para nunca esconder um cartão caindo.
+    No fim de jogo os cartões não são desenhados, para não aparecerem
+    pedaços deles atrás do painel final.
+    """
+    if estado["tela"] == "menu":
+        interface.desenhar_menu(tela)
+        pygame.display.flip()
+        return
 
-    entidades.desenhar_revisor(tela, estado["revisor"])
+    interface.desenhar_fundo(tela, estado["ambiente"])
+
+    if not estado["fim"]:
+        aviso = estado["aviso"]
+        if aviso is not None:
+            interface.desenhar_aviso_decisao(
+                tela, aviso["acertou"], aviso["aprovou"], aviso["explicacao"], aviso["tempo"]
+            )
+        for cartao in estado["cartoes_na_tela"]:
+            interface.desenhar_cartao(tela, cartao["rect"], cartao["dados"])
+
+    interface.desenhar_revisor(
+        tela, estado["revisor"], estado["ambiente"], estado["direcao"], estado["passo"]
+    )
     interface.desenhar_hud(tela, estado["pontos"], estado["vidas"], estado["combo"])
 
     if estado["fim"]:
-        interface.desenhar_fim_de_jogo(tela, estado["pontos"])
+        interface.desenhar_fim_de_jogo(
+            tela, estado["pontos"],
+            acertos=estado["acertos"],
+            total=estado["decisoes"],
+            erros=estado["erros"],
+        )
 
     pygame.display.flip()
 
 
 def atualizar_titulo(estado):
     """Mostra pontos, vidas e o resultado da última decisão no título."""
+    if estado["tela"] == "menu":
+        pygame.display.set_caption(f"{TITULO_JOGO} | Escolha o ambiente: 1 = Escola, 2 = Clínica")
+        return
     pygame.display.set_caption(
         f"{TITULO_JOGO} | Pontos: {estado['pontos']} | Vidas: {estado['vidas']}"
         f" | {estado['ultima_mensagem']}"
@@ -179,11 +297,10 @@ def atualizar_titulo(estado):
 # Programa principal
 # ----------------------------------------------------------------------------
 def executar_jogo():
-    """Abre a janela e roda o loop principal até o jogador sair."""
+    """Abre a janela no menu e roda o loop principal até o jogador sair."""
     cartoes = logica.carregar_cartoes(caminho_dos_cartoes())
-    cartoes_do_ambiente = logica.filtrar_por_ambiente(cartoes, AMBIENTE)
-    if len(cartoes_do_ambiente) == 0:
-        print("Nenhum cartão do ambiente", AMBIENTE, "foi encontrado no JSON.")
+    if len(cartoes) == 0:
+        print("Nenhum cartão foi encontrado em", caminho_dos_cartoes())
         return
 
     pygame.init()
@@ -191,11 +308,11 @@ def executar_jogo():
     pygame.display.set_caption(TITULO_JOGO)
     relogio = pygame.time.Clock()
 
-    estado = criar_estado(cartoes_do_ambiente)
+    estado = criar_menu()
     rodando = True
     while rodando:
         relogio.tick(FPS)
-        rodando, estado = processar_eventos(estado, cartoes_do_ambiente)
+        rodando, estado = processar_eventos(estado, cartoes)
         atualizar(estado)
         desenhar(tela, estado)
         atualizar_titulo(estado)

@@ -91,3 +91,13 @@ Declaramos que a ideia, as regras e o código deste projeto são de autoria do g
 - **Cartões:** mostram o rótulo "Sugestão da IA", o texto quebrado em linhas e a % de confiança em um selo e em uma barra. A confiança tem sempre a mesma cor, para não entregar se o cartão está certo, reforçando que confiança alta não garante acerto.
 - **Fim de jogo:** por enquanto mostra a pontuação final e os controles para jogar de novo ou sair. O resumo das decisões e as explicações dos erros ficam para a entrega final.
 - **Recursos externos:** a lista atualizada, com origem e licença, está na seção "Recursos externos" do README.md. Até agora não usamos imagens, sons ou fontes baixados da internet.
+
+## 17. Atualizações da interface (Entrega 3)
+
+- **Menu e ambientes:** o jogo abre num menu com as duas opções (tecla 1 para escola, 2 para clínica), cada uma com a miniatura do seu fundo. A clínica ganhou fundo próprio: parede clara, painel com cruz e monitor cardíaco e piso de azulejo.
+- **Revisor:** deixou de ser um retângulo e virou uma pessoa com prancheta e lupa (suéter na escola, jaleco e estetoscópio na clínica). Ela fica de perfil quando anda, com a lupa à frente, e balança a cada passo. O desenho cabe no retângulo de colisão, então o cartão encosta na pessoa no mesmo momento em que conta a coleta.
+- **Aviso de decisão:** depois de cada cartão, aparece por 3 segundos um aviso abaixo do HUD com o resultado e a explicação. Ele é desenhado atrás dos cartões, para nunca esconder um cartão que está caindo.
+- **HUD:** passou a mostrar também o recorde, a rodada (x/3) e as cargas de revisão em forma de lupas.
+- **Fim de jogo:** mostra VITÓRIA ou FIM DE JOGO, a taxa de acertos e a lista dos cartões errados, cada um com a decisão tomada (aprovou ou rejeitou) e a explicação. Essa lista cumpre o "resumo das decisões e explicações dos erros" previsto na seção 9.
+- **Marca de revisão e pausa:** o cartão revisado ganha borda verde (CONFIÁVEL) ou vermelha (NÃO CONFIÁVEL), e há uma tela de pausa. A confiança continua com cor neutra antes da revisão, para não entregar a resposta.
+- **Textos longos:** palavras maiores que a largura do cartão são divididas e o "..." de texto cortado sempre cabe na borda.

@@ -37,7 +37,8 @@ O objetivo é aprovar as sugestões corretas da IA (coletando os cartões) e rej
 - Seta para esquerda (ou A): mover para a esquerda
 - Seta para direita (ou D): mover para a direita
 - Espaço: revisar o cartão mais próximo
-- Enter: iniciar ou reiniciar a partida
+- Enter (ou R): jogar de novo no mesmo ambiente (na tela final)
+- M: voltar ao menu para trocar de ambiente (na tela final)
 - P: pausar o jogo
 - ESC: sair do jogo
 
@@ -57,7 +58,16 @@ Escopo desta entrega:
 
 ### Entrega 3: versão final (29/11)
 
-Ainda falta: ambiente Clínica e menu de escolha (teclas 1 e 2), revisão com cargas (Espaço), 3 rodadas com velocidade crescente, pausa (P), condição de vitória e recorde salvo em arquivo.
+Novidades desta entrega:
+
+- **menu inicial** com a escolha do ambiente: tecla **1** (Escola) ou **2** (Clínica), cada opção com a miniatura do seu fundo;
+- ambiente **Clínica**, com fundo próprio (painel com cruz e monitor cardíaco, piso de azulejo) e seus próprios cartões do JSON;
+- **revisor redesenhado**: pessoa com prancheta e lupa (suéter na escola, jaleco e estetoscópio na clínica), que vira para o lado em que anda e balança ao caminhar;
+- **aviso na tela** depois de cada decisão, com o resultado (acertou ou errou, aprovou ou rejeitou) e a explicação do cartão;
+- **HUD** com pontos, recorde, rodada, combo, cargas de revisão (lupas) e vidas;
+- **tela final** com VITÓRIA ou FIM DE JOGO, pontuação, taxa de acertos e a lista dos cartões errados com a explicação de cada um. **Enter** (ou R) joga de novo, **M** volta ao menu e **ESC** sai;
+- **marca de revisão** no cartão (CONFIÁVEL ou NÃO CONFIÁVEL) e **tela de pausa**, prontas na interface;
+- correção dos acentos dos cartões no Windows (o JSON passou a ser lido em UTF-8).
 
 ## Como executar o projeto
 
@@ -86,10 +96,10 @@ python -m pytest
 - `src/`: código-fonte do jogo.
   - `logica.py`: carregar e filtrar cartões, pontos, combo e vidas.
   - `entidades.py`: revisor e cartões (movimento, queda e colisão).
-  - `interface.py`: fundo, HUD, cartões com % de confiança e tela de fim de jogo.
+  - `interface.py`: menu, fundos da escola e da clínica, revisor, HUD, cartões com % de confiança, aviso de decisão, pausa e tela final.
 - `data/` ou `dados/`: `cartoes.json` com os cartões do jogo; recorde e ranking.
 - `assets/`: imagens, fontes e sons.
-- `tests/`: testes unitários com `pytest` (lógica, cartões e quebra de texto da interface).
+- `tests/`: testes unitários com `pytest` (lógica, cartões e funções da interface: quebra de texto, taxa de acertos, lista de erros e balanço do revisor).
 - `docs/`: documentação do projeto, incluindo a proposta inicial.
 
 ### Divisão do trabalho
@@ -99,7 +109,7 @@ python -m pytest
 | Erick Gabriel Chiaradia Kalil e Silva | Núcleo e integração (`main.py`, repositório, README) |
 | Caio Silveira Figueiredo | Jogador e cartões (`entidades.py`) |
 | Asafe Rodrigues Garcia | Dados e lógica (`logica.py`, `cartoes.json`, `tests/`) |
-| Matheus Wike Carvalho | Interface e recursos (`interface.py`, `docs/proposta.MD`) |
+| Matheus Wike Carvalho | Interface e recursos (`interface.py`, `docs/proposta.md`) |
 
 ### Funções que o `main.py` usa de cada módulo
 
@@ -112,17 +122,23 @@ python -m pytest
 **entidades.py**
 - `criar_revisor() -> pygame.Rect`
 - `mover_revisor(revisor, teclas)`
-- `desenhar_revisor(tela, revisor)`
 - `criar_cartao(cartao_dados) -> {"rect": pygame.Rect, "dados": cartao_dados}`
 - `atualizar_cartao(cartao)`
 - `saiu_da_tela(cartao) -> bool`
 - `colidiu(revisor, cartao) -> bool`
 
 **interface.py**
-- `desenhar_fundo(tela)`
-- `desenhar_hud(tela, pontos, vidas, combo)`
-- `desenhar_cartao(tela, cartao_rect, cartao_dados)`
-- `desenhar_fim_de_jogo(tela, pontos)`
+- `desenhar_menu(tela, recorde=0)`
+- `desenhar_fundo(tela, ambiente="escola")`
+- `desenhar_revisor(tela, rect, ambiente="escola", direcao=0, passo=0)`
+- `desenhar_aviso_decisao(tela, acertou, aprovou, explicacao, tempo_restante=999)`
+- `desenhar_cartao(tela, cartao_rect, cartao_dados, revisado=False)`
+- `desenhar_hud(tela, pontos, vidas, combo, rodada=1, cargas=3, recorde=0)`
+- `desenhar_fim_de_jogo(tela, pontos, venceu=False, acertos=0, total=0, erros=None)`
+
+A interface também já tem `desenhar_pausa(tela)`, que o `main.py` ainda não chama.
+
+Nas funções da interface, os parâmetros com valor padrão (`=`) são opcionais. Em `desenhar_fim_de_jogo`, `erros` é uma lista de dicionários `{"texto", "aprovou", "explicacao"}`, um para cada cartão em que o jogador errou.
 
 Cada cartão do JSON é um dicionário com as chaves `texto`, `ambiente`, `confianca`, `confiavel` e `explicacao`.
 
@@ -133,8 +149,8 @@ Cada cartão do JSON é um dicionário com as chaves `texto`, `ambiente`, `confi
 | Template da disciplina | Estrutura de pastas e arquivos de exemplo (`src/jogo.py`, `src/sprites.py`, `assets/imagens/spritesheet.bmp`) | [IntroAlgs_pygame_template](https://github.com/ICEI-PUC-Minas-PPL-CDIA/IntroAlgs_pygame_template) | Material da disciplina (PUC Minas) |
 | pygame-ce | Janela, desenho, fontes e teclado | [pyga.me](https://pyga.me/) | LGPL 2.1 |
 | pytest | Testes automatizados (`tests/`) | [pytest.org](https://pytest.org/) | MIT |
-| Fonte Arial | Textos do HUD, dos cartões e do fim de jogo | Fonte do sistema operacional, carregada com `pygame.font.SysFont` (não é distribuída no repositório) | Licença do sistema (Microsoft) |
+| Fonte Arial | Todos os textos do jogo (menu, HUD, cartões, avisos e telas de pausa e fim de jogo) | Fonte do sistema operacional, carregada com `pygame.font.SysFont` (não é distribuída no repositório) | Licença do sistema (Microsoft) |
 
-- **Imagens:** o fundo da escola, o HUD, os corações, os cartões e a tela de fim de jogo são desenhados pelo próprio código com primitivas do pygame (`pygame.draw`). A `spritesheet.bmp` veio do template e não é usada pelo jogo (`main.py`).
+- **Imagens:** o menu, os fundos da escola e da clínica, o revisor, o HUD (corações e lupas), os cartões, os avisos e as telas de pausa e de fim de jogo são desenhados pelo próprio código com primitivas do pygame (`pygame.draw`). A `spritesheet.bmp` veio do template e não é usada pelo jogo (`main.py`).
 - **Fontes:** se a Arial não existir no computador, o pygame usa a fonte padrão que vem junto com ele, sem precisar de arquivo extra.
 - **Sons:** nenhum até o momento.
