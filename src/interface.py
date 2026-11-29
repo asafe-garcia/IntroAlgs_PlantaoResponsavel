@@ -239,7 +239,7 @@ def desenhar_hud(tela, pontos, vidas, combo, rodada=1, cargas=CARGAS_MAXIMAS,
     tela.blit(texto_rodada, texto_rodada.get_rect(center=(int(largura * 0.32), centro_y)))
 
     # Combo: só aparece em destaque quando há uma sequência de acertos.
-    if combo > 1:
+    if combo > 0:
         cor_combo = COMBO_DESTAQUE
     else:
         cor_combo = CORACAO_VAZIO
@@ -270,26 +270,63 @@ def desenhar_hud(tela, pontos, vidas, combo, rodada=1, cargas=CARGAS_MAXIMAS,
 # ----------------------------------------------------------------------------
 # Cartões
 # ----------------------------------------------------------------------------
+def partir_palavra(palavra, fonte, largura_maxima):
+    """Divide uma palavra maior que a largura em pedaços que cabem nela.
+
+    Palavras que já cabem voltam inteiras, numa lista de um item só.
+    """
+    if fonte.size(palavra)[0] <= largura_maxima:
+        return [palavra]
+    pedacos = []
+    atual = ""
+    for letra in palavra:
+        if atual != "" and fonte.size(atual + letra)[0] > largura_maxima:
+            pedacos.append(atual)
+            atual = letra
+        else:
+            atual += letra
+    if atual != "":
+        pedacos.append(atual)
+    return pedacos
+
+
 def quebrar_texto(texto, fonte, largura_maxima):
     """Divide o texto em linhas que cabem na largura dada (em pixels).
 
-    As palavras nunca são cortadas no meio: quando a próxima palavra não
-    cabe, ela começa uma nova linha.
+    Quando a próxima palavra não cabe, ela começa uma nova linha. Só uma
+    palavra maior que a linha inteira é cortada no meio (ver partir_palavra).
     """
     linhas = []
     linha_atual = ""
     for palavra in texto.split():
-        if linha_atual == "":
-            tentativa = palavra
-        else:
-            tentativa = linha_atual + " " + palavra
-        if fonte.size(tentativa)[0] <= largura_maxima or linha_atual == "":
-            linha_atual = tentativa
-        else:
-            linhas.append(linha_atual)
-            linha_atual = palavra
+        for pedaco in partir_palavra(palavra, fonte, largura_maxima):
+            if linha_atual == "":
+                tentativa = pedaco
+            else:
+                tentativa = linha_atual + " " + pedaco
+            if fonte.size(tentativa)[0] <= largura_maxima or linha_atual == "":
+                linha_atual = tentativa
+            else:
+                linhas.append(linha_atual)
+                linha_atual = pedaco
     if linha_atual != "":
         linhas.append(linha_atual)
+    return linhas
+
+
+def limitar_linhas(linhas, fonte, largura_maxima, max_linhas):
+    """Mantém no máximo max_linhas; se sobrar texto, a última termina em "...".
+
+    O "..." também precisa caber na largura, então letras do fim da última
+    linha são retiradas até caber.
+    """
+    if len(linhas) <= max_linhas:
+        return linhas
+    linhas = linhas[:max_linhas]
+    ultima = linhas[-1]
+    while ultima != "" and fonte.size(ultima + "...")[0] > largura_maxima:
+        ultima = ultima[:-1]
+    linhas[-1] = ultima.rstrip() + "..."
     return linhas
 
 
@@ -359,9 +396,7 @@ def desenhar_cartao(tela, rect, dados, revisado=False):
     espaco_texto = rect.bottom - 10 - topo_texto
     max_linhas = max(1, espaco_texto // altura_linha)
     linhas = quebrar_texto(dados.get("texto", ""), fonte_texto, rect.width - 2 * margem)
-    if len(linhas) > max_linhas:
-        linhas = linhas[:max_linhas]
-        linhas[-1] = linhas[-1] + "..."
+    linhas = limitar_linhas(linhas, fonte_texto, rect.width - 2 * margem, max_linhas)
     for i, linha in enumerate(linhas):
         superficie = fonte_texto.render(linha, True, CARTAO_TEXTO)
         tela.blit(superficie, (rect.x + margem, topo_texto + i * altura_linha))
@@ -372,6 +407,50 @@ def desenhar_cartao(tela, rect, dados, revisado=False):
     preenchido = trilho.copy()
     preenchido.width = int(trilho.width * max(0, min(confianca, 100)) / 100)
     pygame.draw.rect(tela, CONFIANCA_COR, preenchido, border_radius=2)
+
+
+def desenhar_aviso_decisao(tela, acertou, aprovou, explicacao, tempo_restante=999):
+    """Mostra, logo abaixo do HUD, o resultado da última decisão e o motivo.
+
+    Deve ser desenhado ANTES dos cartões, para nunca esconder um cartão que
+    está caindo. Nos últimos 30 quadros (tempo_restante) o aviso vai sumindo.
+    """
+    largura = tela.get_width()
+    margem = 14
+    fonte_titulo = pegar_fonte(17, negrito=True)
+    fonte_texto = pegar_fonte(15)
+
+    if acertou:
+        cor = REVISAO_CONFIAVEL
+        resultado = "Acertou"
+    else:
+        cor = REVISAO_NAO_CONFIAVEL
+        resultado = "Errou"
+    if aprovou:
+        acao = "você aprovou a sugestão"
+    else:
+        acao = "você rejeitou a sugestão"
+
+    largura_aviso = largura - 40
+    linhas = quebrar_texto(explicacao, fonte_texto, largura_aviso - 2 * margem)
+    linhas = limitar_linhas(linhas, fonte_texto, largura_aviso - 2 * margem, 2)
+    altura_linha = fonte_texto.get_linesize()
+    altura_aviso = 38 + len(linhas) * altura_linha + 8
+
+    # O aviso é desenhado numa superfície própria para poder ficar transparente.
+    aviso = pygame.Surface((largura_aviso, altura_aviso), pygame.SRCALPHA)
+    pygame.draw.rect(aviso, CARTAO_FUNDO, aviso.get_rect(), border_radius=10)
+    pygame.draw.rect(aviso, cor, aviso.get_rect(), width=3, border_radius=10)
+    desenhar_icone_revisao(aviso, margem + 7, 19, acertou)
+    titulo = fonte_titulo.render(f"{resultado}: {acao}", True, cor)
+    aviso.blit(titulo, titulo.get_rect(midleft=(margem + 20, 19)))
+    for i, linha in enumerate(linhas):
+        superficie = fonte_texto.render(linha, True, CARTAO_TEXTO)
+        aviso.blit(superficie, (margem, 36 + i * altura_linha))
+
+    if tempo_restante < 30:
+        aviso.set_alpha(max(0, tempo_restante) * 255 // 30)
+    tela.blit(aviso, (20, ALTURA_HUD + 8))
 
 
 # ----------------------------------------------------------------------------
@@ -484,28 +563,52 @@ def taxa_de_acertos(acertos, total):
     return round(acertos * 100 / total)
 
 
-def linhas_dos_erros(explicacoes, fonte, largura_maxima, max_linhas):
-    """Monta as linhas da lista de erros, com um "• " no começo de cada item.
+RECUO_EXPLICACAO = 16  # a explicação fica um pouco à direita do cartão
 
-    Explicações repetidas aparecem uma vez só. Se a lista não couber em
-    max_linhas, a última linha avisa quantos erros ficaram de fora.
+
+def linhas_dos_erros(erros, fonte, largura_maxima, max_linhas):
+    """Monta as linhas da lista de erros da tela final.
+
+    Cada erro pode ser:
+    - um dicionário com 'texto', 'aprovou' e 'explicacao': vira uma linha
+      "• Aprovou: <texto do cartão>" seguida da explicação;
+    - um texto simples (só a explicação): vira "• <explicação>".
+
+    Retorna uma lista de pares (linha, tipo), em que tipo é 'cartao',
+    'explicacao' ou 'aviso'. Erros repetidos aparecem uma vez só. Se a lista
+    não couber em max_linhas, a última linha avisa quantos ficaram de fora.
     """
-    unicas = []
-    for explicacao in explicacoes:
-        if explicacao not in unicas:
-            unicas.append(explicacao)
+    unicos = []
+    for erro in erros:
+        if erro not in unicos:
+            unicos.append(erro)
 
     linhas = []
-    for i, explicacao in enumerate(unicas):
-        item = quebrar_texto("• " + explicacao, fonte, largura_maxima)
-        restantes = len(unicas) - i
+    for i, erro in enumerate(unicos):
+        if isinstance(erro, dict):
+            if erro.get("aprovou"):
+                acao = "Aprovou"
+            else:
+                acao = "Rejeitou"
+            item = []
+            for linha in quebrar_texto(f"• {acao}: {erro.get('texto', '')}", fonte, largura_maxima):
+                item.append((linha, "cartao"))
+            for linha in quebrar_texto(erro.get("explicacao", ""), fonte,
+                                       largura_maxima - RECUO_EXPLICACAO):
+                item.append((linha, "explicacao"))
+        else:
+            item = []
+            for linha in quebrar_texto("• " + erro, fonte, largura_maxima):
+                item.append((linha, "explicacao"))
+
+        restantes = len(unicos) - i
         # Guarda uma linha para o aviso, caso ainda falte algum item depois deste.
         if restantes > 1:
             espaco = max_linhas - 1
         else:
             espaco = max_linhas
         if len(linhas) + len(item) > espaco:
-            linhas.append(f"... e mais {restantes} erro(s)")
+            linhas.append((f"... e mais {restantes} erro(s)", "aviso"))
             return linhas
         linhas.extend(item)
     return linhas
@@ -515,8 +618,9 @@ def desenhar_fim_de_jogo(tela, pontos, venceu=False, acertos=0, total=0, erros=N
     """Escurece a cena e mostra o painel final da partida.
 
     Mostra VITÓRIA ou FIM DE JOGO, a pontuação, a taxa de acertos e a lista
-    com as explicações dos cartões em que o jogador errou.
-    'erros' é uma lista de textos (o campo 'explicacao' de cada cartão errado).
+    dos cartões em que o jogador errou, com a explicação de cada um.
+    'erros' é uma lista de dicionários {'texto', 'aprovou', 'explicacao'}
+    (ou só de textos com a explicação; veja linhas_dos_erros).
     """
     if erros is None:
         erros = []
@@ -526,7 +630,7 @@ def desenhar_fim_de_jogo(tela, pontos, venceu=False, acertos=0, total=0, erros=N
     escurecer_tela(tela)
 
     # Painel central.
-    painel = pygame.Rect(0, 0, min(640, largura - 40), min(480, altura - 40))
+    painel = pygame.Rect(0, 0, min(640, largura - 40), min(540, altura - 40))
     painel.center = (largura // 2, altura // 2)
     pygame.draw.rect(tela, FIM_PAINEL, painel, border_radius=14)
     pygame.draw.rect(tela, HUD_TEXTO, painel, width=2, border_radius=14)
@@ -560,20 +664,30 @@ def desenhar_fim_de_jogo(tela, pontos, venceu=False, acertos=0, total=0, erros=N
         texto = fonte_secao.render("Nenhum erro. Ótima revisão!", True, FIM_VITORIA)
         tela.blit(texto, (painel.left + margem, topo_lista))
     else:
-        texto = fonte_secao.render("Por que essas decisões estavam erradas:", True, COMBO_DESTAQUE)
+        texto = fonte_secao.render("Revise onde você errou:", True, COMBO_DESTAQUE)
         tela.blit(texto, (painel.left + margem, topo_lista))
 
         altura_linha = fonte_erro.get_linesize()
         y = topo_lista + 30
-        fim_lista = painel.bottom - 70
+        fim_lista = painel.bottom - 60
         max_linhas = max(1, (fim_lista - y) // altura_linha)
         linhas = linhas_dos_erros(erros, fonte_erro, painel.width - 2 * margem, max_linhas)
-        for linha in linhas:
-            superficie = fonte_erro.render(linha, True, HUD_TEXTO)
-            tela.blit(superficie, (painel.left + margem, y))
+        for linha, tipo in linhas:
+            # O cartão em branco; a explicação mais clara e recuada; o aviso em cinza.
+            x = painel.left + margem
+            if tipo == "cartao":
+                cor = HUD_TEXTO
+            elif tipo == "explicacao":
+                cor = FIM_DICA
+                x += RECUO_EXPLICACAO
+            else:
+                cor = FIM_DICA
+            superficie = fonte_erro.render(linha, True, cor)
+            tela.blit(superficie, (x, y))
             y += altura_linha
 
     # Controles.
     fonte_dica = pegar_fonte(18)
-    dica = fonte_dica.render("Enter ou R: jogar de novo    |    ESC: sair", True, FIM_DICA)
+    dica = fonte_dica.render("Enter ou R: jogar de novo    |    M: menu    |    ESC: sair",
+                             True, FIM_DICA)
     tela.blit(dica, dica.get_rect(center=(painel.centerx, painel.bottom - 30)))
