@@ -248,7 +248,7 @@ def desenhar(tela, estado):
         for cartao in estado["cartoes_na_tela"]:
             interface.desenhar_cartao(tela, cartao["rect"], cartao["dados"])
 
-    entidades.desenhar_revisor(tela, estado["revisor"])
+    interface.desenhar_revisor(tela, estado["revisor"], estado["ambiente"])
     interface.desenhar_hud(tela, estado["pontos"], estado["vidas"], estado["combo"])
 
     if estado["fim"]:

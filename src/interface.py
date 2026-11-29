@@ -61,6 +61,22 @@ FIM_VITORIA = (90, 210, 120)
 FIM_DICA = (170, 180, 195)
 FIM_SEPARADOR = (70, 85, 105)
 
+PELE = (241, 194, 150)
+CABELO = (70, 45, 30)
+OLHOS = (40, 35, 35)
+ROUPA_ESCOLA = (36, 126, 211)
+GOLA_ESCOLA = (245, 250, 255)
+JALECO = (245, 248, 250)
+JALECO_SOMBRA = (175, 188, 200)
+GOLA_CLINICA = (60, 160, 150)
+ESTETOSCOPIO = (90, 100, 115)
+PRANCHETA = (150, 105, 60)
+PAPEL = (250, 250, 245)
+PAPEL_LINHA = (170, 175, 185)
+LUPA_ARO = (60, 70, 90)
+LUPA_VIDRO = (190, 230, 250)
+SOMBRA = (0, 0, 0, 60)
+
 MENU_FUNDO = (28, 36, 50)
 MENU_OPCAO = (45, 58, 78)
 MENU_OPCAO_BORDA = (110, 200, 240)
@@ -265,6 +281,94 @@ def desenhar_hud(tela, pontos, vidas, combo, rodada=1, cargas=CARGAS_MAXIMAS,
         else:
             cor = CORACAO_VAZIO
         desenhar_coracao(tela, x, centro_y, tamanho, cor)
+
+
+# ----------------------------------------------------------------------------
+# Revisor (jogador)
+# ----------------------------------------------------------------------------
+def desenhar_revisor(tela, rect, ambiente="escola"):
+    """Desenha o revisor: uma pessoa com prancheta numa mão e lupa na outra.
+
+    'rect' é o retângulo de colisão criado em entidades.py. O desenho fica
+    dentro da largura dele e o topo da cabeça coincide com o topo do rect,
+    então o cartão encosta na pessoa no mesmo momento em que conta a colisão.
+    Na escola a pessoa usa um suéter azul; na clínica, jaleco e estetoscópio.
+    """
+    cx = rect.centerx
+    topo = rect.top
+
+    # Sombra no chão (semitransparente).
+    sombra = pygame.Surface((80, 12), pygame.SRCALPHA)
+    pygame.draw.ellipse(sombra, SOMBRA, sombra.get_rect())
+    tela.blit(sombra, (cx - 40, topo + 54))
+
+    if ambiente == "clinica":
+        cor_roupa = JALECO
+    else:
+        cor_roupa = ROUPA_ESCOLA
+
+    # Braços abertos até as pontas do rect (mostram a largura que pega cartões).
+    mao_esquerda = (rect.left + 20, topo + 30)
+    mao_direita = (rect.right - 20, topo + 30)
+    pygame.draw.line(tela, cor_roupa, (cx - 14, topo + 32), mao_esquerda, 7)
+    pygame.draw.line(tela, cor_roupa, (cx + 14, topo + 32), mao_direita, 7)
+    if ambiente == "clinica":
+        # Contorno das mangas, para o jaleco branco não sumir no fundo claro.
+        pygame.draw.line(tela, JALECO_SOMBRA, (cx - 14, topo + 36),
+                         (mao_esquerda[0], mao_esquerda[1] + 3), 1)
+        pygame.draw.line(tela, JALECO_SOMBRA, (cx + 14, topo + 36),
+                         (mao_direita[0], mao_direita[1] + 3), 1)
+
+    # Tronco.
+    tronco = pygame.Rect(cx - 18, topo + 25, 36, 35)
+    pygame.draw.rect(tela, cor_roupa, tronco, border_radius=10)
+    if ambiente == "clinica":
+        pygame.draw.rect(tela, JALECO_SOMBRA, tronco, width=1, border_radius=10)
+        # Gola em V com a roupa verde por baixo e a abertura do jaleco.
+        pygame.draw.polygon(tela, GOLA_CLINICA, [(cx - 7, topo + 25), (cx + 7, topo + 25),
+                                                 (cx, topo + 36)])
+        pygame.draw.line(tela, JALECO_SOMBRA, (cx, topo + 36), (cx, topo + 59), 1)
+        # Estetoscópio pendurado no pescoço.
+        pygame.draw.lines(tela, ESTETOSCOPIO, False,
+                          [(cx - 8, topo + 26), (cx - 11, topo + 34), (cx - 9, topo + 40)], 2)
+        pygame.draw.circle(tela, ESTETOSCOPIO, (cx - 9, topo + 42), 3)
+    else:
+        pygame.draw.polygon(tela, GOLA_ESCOLA, [(cx - 7, topo + 25), (cx + 7, topo + 25),
+                                                (cx, topo + 33)])
+
+    # Crachá.
+    cracha = pygame.Rect(cx + 5, topo + 40, 9, 12)
+    pygame.draw.rect(tela, BRANCO, cracha, border_radius=2)
+    pygame.draw.rect(tela, LUPA, (cracha.x, cracha.y, cracha.width, 3), border_radius=1)
+
+    # Cabeça: cabelo atrás, rosto na frente, olhos e sorriso.
+    pygame.draw.circle(tela, CABELO, (cx, topo + 12), 12)
+    pygame.draw.circle(tela, PELE, (cx, topo + 15), 10)
+    pygame.draw.circle(tela, OLHOS, (cx - 4, topo + 15), 2)
+    pygame.draw.circle(tela, OLHOS, (cx + 4, topo + 15), 2)
+    pygame.draw.arc(tela, OLHOS, (cx - 4, topo + 15, 8, 6), 3.4, 6.0, 1)
+
+    # Prancheta na mão esquerda.
+    prancheta = pygame.Rect(rect.left + 2, topo + 12, 22, 30)
+    pygame.draw.rect(tela, PRANCHETA, prancheta, border_radius=3)
+    papel = prancheta.inflate(-6, -8)
+    papel.y += 2
+    pygame.draw.rect(tela, PAPEL, papel)
+    for i in range(3):
+        y = papel.y + 5 + i * 6
+        pygame.draw.line(tela, PAPEL_LINHA, (papel.x + 2, y), (papel.right - 3, y), 1)
+    pygame.draw.rect(tela, LUPA_ARO, (prancheta.centerx - 5, prancheta.y - 2, 10, 5),
+                     border_radius=2)
+
+    # Lupa na mão direita: cabo, vidro e aro.
+    centro_lupa = (rect.right - 12, topo + 14)
+    pygame.draw.line(tela, LUPA_ARO, mao_direita, (centro_lupa[0] - 4, centro_lupa[1] + 7), 4)
+    pygame.draw.circle(tela, LUPA_VIDRO, centro_lupa, 8)
+    pygame.draw.circle(tela, LUPA_ARO, centro_lupa, 9, width=3)
+
+    # Mãos por cima da prancheta e do cabo da lupa.
+    pygame.draw.circle(tela, PELE, mao_esquerda, 4)
+    pygame.draw.circle(tela, PELE, mao_direita, 4)
 
 
 # ----------------------------------------------------------------------------
