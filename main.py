@@ -63,6 +63,9 @@ def criar_estado(cartoes_do_ambiente):
         "pontos": 0,
         "vidas": VIDAS_INICIAIS,
         "combo": 0,
+        "acertos": 0,
+        "decisoes": 0,
+        "erros": [],  # explicações dos cartões em que o jogador errou
         "revisor": entidades.criar_revisor(),
         "cartoes_na_tela": [],
         "baralho": [],
@@ -84,6 +87,13 @@ def sortear_proximo(estado):
 def registrar_decisao(estado, cartao_dados, aprovou):
     """Aplica a decisão do jogador: pontos, combo, vidas e mensagem."""
     acertou = aprovou == cartao_dados["confiavel"]
+
+    # Resumo para a tela final: taxa de acertos e explicações dos erros.
+    estado["decisoes"] += 1
+    if acertou:
+        estado["acertos"] += 1
+    else:
+        estado["erros"].append(cartao_dados["explicacao"])
 
     estado["pontos"], estado["combo"] = logica.calcular_pontos(
         estado["pontos"], estado["combo"], acertou
@@ -162,7 +172,12 @@ def desenhar(tela, estado):
     interface.desenhar_hud(tela, estado["pontos"], estado["vidas"], estado["combo"])
 
     if estado["fim"]:
-        interface.desenhar_fim_de_jogo(tela, estado["pontos"])
+        interface.desenhar_fim_de_jogo(
+            tela, estado["pontos"],
+            acertos=estado["acertos"],
+            total=estado["decisoes"],
+            erros=estado["erros"],
+        )
 
     pygame.display.flip()
 
